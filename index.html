@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b6e63">
+<title>Estudio piloto – Mediación</title>
+<meta name="claude:search" content="Tarea en línea para el teléfono móvil, con el aspecto de una aplicación de chat. Cada situación de conflicto de pareja se muestra como una conversación con burbujas: el contexto en una nota, lo que dice la persona a la derecha y la respuesta de la persona mediadora a la izquierda. Después se valora la intervención en cuatro escalas de 1 a 9 tocando números.">
+<style>
+  :root {
+    --cabecera: #0b6e63;
+    --fondo-chat: #ece5dd;
+    --burbuja-tu: #d9fdd3;
+    --burbuja-med: #ffffff;
+    --nota: #fff3c4;
+    --texto: #111b21;
+    --gris: #667781;
+    --acento: #0b6e63;
+    --boton-off: #b8c4c2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #d1d7db; color: var(--texto);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px; line-height: 1.4; }
+  #app { max-width: 560px; margin: 0 auto; height: 100%; display: flex; flex-direction: column; background: #fff; }
+  .pantalla { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  .pantalla.activa { display: flex; }
+
+  /* Cabecera tipo aplicación de mensajería */
+  .cabecera { background: var(--cabecera); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: #dfe5e7; color: var(--cabecera);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+  .cabecera .titulo { font-weight: 600; font-size: 17px; }
+  .cabecera .sub { font-size: 13px; opacity: .85; }
+  .cabecera .miembros { opacity: 1; font-weight: 500; }
+  .cabecera .contador { font-size: 12px; opacity: .75; }
+  .avatar.grupo { background: none; }
+  .progreso { height: 4px; background: #cfe3e0; flex-shrink: 0; }
+  .progreso div { height: 100%; width: 0; background: #25a18e; transition: width .3s; }
+
+  /* Zona de contenido */
+  .cuerpo { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 16px 24px; }
+  .cuerpo.chat { background: var(--fondo-chat); padding: 14px 10px 20px; }
+  .pie { flex-shrink: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #f0f2f5; border-top: 1px solid #dde1e3; }
+
+  h1 { font-size: 21px; margin: 4px 0 14px; }
+  p { margin: 0 0 12px; }
+  .pequeno { font-size: 14px; color: var(--gris); }
+
+  /* Botones */
+  .boton { display: block; width: 100%; border: 0; border-radius: 24px; padding: 14px 16px; font-size: 17px;
+    font-weight: 600; color: #fff; background: var(--acento); cursor: pointer; }
+  .boton:disabled { background: var(--boton-off); cursor: default; }
+  .boton.secundario { background: #fff; color: #b3261e; border: 1.5px solid #e0b4b0; margin-top: 10px; }
+  .aviso { text-align: center; font-size: 14px; color: var(--gris); margin-bottom: 8px; min-height: 1.2em; }
+
+  /* Burbujas */
+  .nota { background: var(--nota); color: #54470f; border-radius: 10px; padding: 10px 12px; margin: 4px 6px 16px;
+    font-size: 16px; box-shadow: 0 1px .5px rgba(0,0,0,.13); }
+  .nota .etiqueta { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: #8a7414; margin-bottom: 3px; }
+  .fila { display: flex; margin: 6px 0; }
+  .fila.tu { justify-content: flex-end; }
+  .fila.med { justify-content: flex-start; }
+  .burbuja { max-width: 84%; padding: 7px 10px 8px; border-radius: 10px; box-shadow: 0 1px .5px rgba(0,0,0,.13);
+    position: relative; font-size: 17px; }
+  .tu .burbuja { background: var(--burbuja-tu); border-top-right-radius: 2px; }
+  .med .burbuja { background: var(--burbuja-med); border-top-left-radius: 2px; }
+  .burbuja .quien { display: block; font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+  .tu .quien { color: #1f7a4c; text-align: right; }
+  .med .quien { color: #6b3fa0; }
+  .aparece { animation: aparecer .25s ease-out both; }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* Formularios */
+  .campo { margin-bottom: 20px; }
+  .campo > label, .campo > .pregunta { display: block; font-weight: 600; margin-bottom: 8px; }
+  textarea { width: 100%; font-size: 16px; padding: 12px; border: 1.5px solid #c9d1d4; border-radius: 10px; background: #fff; font-family: inherit; resize: vertical; }
+  .campo > label.casilla, .casilla { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; font-weight: 400; margin-top: 12px; }
+  .casilla input { width: 22px; height: 22px; flex-shrink: 0; margin-top: 1px; accent-color: var(--acento); }
+  input[type=number], input[type=text], input[type=tel] { width: 100%; font-size: 17px; padding: 12px; border: 1.5px solid #c9d1d4;
+    border-radius: 10px; background: #fff; }
+  .opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opcion { border: 1.5px solid #c9d1d4; background: #fff; border-radius: 20px; padding: 9px 14px; font-size: 16px; cursor: pointer; }
+  .opcion.elegida { background: var(--acento); border-color: var(--acento); color: #fff; }
+
+  /* Escalas de 1 a 9 */
+  .escala { background: #fff; border-radius: 12px; padding: 12px 10px 10px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .escala .pregunta { font-weight: 600; font-size: 16px; margin-bottom: 10px; }
+  .escala .pregunta b { color: #6b3fa0; }
+  .escala.tu .pregunta b { color: #1f7a4c; }
+  .sino { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sino button { border: 1.5px solid #c9d1d4; background: #fff; border-radius: 24px; padding: 14px 0; font-size: 18px; font-weight: 600; color: var(--texto); cursor: pointer; }
+  .sino button.elegida { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .numeros { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .numeros button { aspect-ratio: 1 / 1; min-height: 32px; border: 1.5px solid #c9d1d4; background: #fff; border-radius: 50%;
+    font-size: 16px; font-weight: 600; color: var(--texto); padding: 0; cursor: pointer; }
+  .numeros button.elegida { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .extremos { display: flex; justify-content: space-between; font-size: 13px; color: var(--gris); margin-top: 6px; }
+  .extremos.con-centro { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; align-items: start; }
+  .extremos.con-centro .izq { grid-column: 1 / 5; }
+  .extremos.con-centro .centro { grid-column: 5; text-align: center; }
+  .extremos.con-centro .der { grid-column: 6 / 10; text-align: right; }
+  .recordatorio { margin-bottom: 14px; }
+  .recordatorio { margin-bottom: 18px; padding-bottom: 6px; border-bottom: 1px dashed #c2b8ab; }
+  .recordatorio .nota, .recordatorio .burbuja { font-size: 15px; }
+  .recordatorio .nota { margin: 0 4px 10px; padding: 8px 10px; }
+  .recordatorio .fila { margin: 4px 0; }
+  #valoracion { padding-top: 10px; }
+
+  .ejemplo { background: var(--fondo-chat); border-radius: 12px; padding: 10px 8px; margin: 8px 0 16px; }
+  .ejemplo .burbuja, .ejemplo .nota { font-size: 15px; }
+  .marca-prueba { position: fixed; top: 0; left: 0; right: 0; text-align: center; font-size: 12px; background: #b3261e; color: #fff;
+    padding: 2px 0; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 1. Consentimiento -->
+  <section class="pantalla" id="p-consentimiento">
+    <div class="cabecera"><div class="avatar">UM</div><div><div class="titulo">Estudio sobre mediación</div><div class="sub">Universidade do Minho · Universidade de Vigo</div></div></div>
+    <div class="cuerpo">
+      <h1>Consentimiento informado</h1>
+      <p>¡Hola!</p>
+      <p>Si eres estudiante de Grado en la Universidade de Vigo, te invitamos a participar en un estudio sobre la forma en que las intervenciones de una persona mediadora describen los conflictos cotidianos de pareja.</p>
+      <p>Vas a leer situaciones breves de conflicto de pareja, presentadas como una conversación de chat, cada una seguida de la intervención de una persona mediadora, y valorarás esa intervención en cuatro escalas de 1 a 9. La tarea se hace en línea, en tu teléfono móvil, y dura unos 30 minutos. Las situaciones son discusiones cotidianas y no describen violencia, pero algunas pueden causar una ligera incomodidad.</p>
+      <p>Tu participación es individual y voluntaria. Puedes abandonarla en cualquier momento cerrando la ventana del navegador, sin ningún perjuicio; en ese caso, no se guarda ningún dato. La participación no tiene compensación ni efecto en la evaluación de ninguna asignatura.</p>
+      <p>No te pediremos el nombre ni otros datos que te identifiquen: las respuestas son anónimas y quedan asociadas a un código aleatorio. Solo registramos la edad, el género, la lengua materna, la titulación y el curso. Los datos se tratan de acuerdo con el Reglamento General de Protección de Datos (Reglamento (UE) 2016/679) y con la Ley Orgánica 3/2018, de 5 de diciembre, de Protección de Datos Personales y garantía de los derechos digitales, se guardan en una carpeta de Google Drive protegida con contraseña a la que solo tienen acceso las investigadoras responsables del estudio, durante cinco años tras el final del proyecto, y se utilizan exclusivamente con fines de investigación científica, en particular publicaciones y presentaciones científicas. Los datos anónimos podrán compartirse en un repositorio científico de acceso abierto (OSF), sin ninguna información que permita identificarte. Como las respuestas son anónimas, una vez enviadas no es posible identificarlas para consultarlas, rectificarlas o eliminarlas.</p>
+      <p>Te agradecemos de antemano tu contribución, esencial para el avance del conocimiento científico.</p>
+      <p>Para cualquier información adicional o aclaración sobre el estudio y sobre tus derechos como participante, puedes escribir a la investigadora responsable, Katia Rolán González: katiarolan@uvigo.gal.</p>
+      <p class="pequeno">Este estudio lo desarrolla la Dra. Katia Rolán González (Universidade de Vigo). Previamente se realizó en la Universidade do Minho (Braga), durante su estancia de investigación en el Instituto de Educação, con la supervisión de la Prof.ª Dra. Ana Maria Carneiro Costa e Silva. [Referencia del dictamen del comité de ética de la Universidade de Vigo, tras la aprobación.]</p>
+    </div>
+    <div class="pie">
+      <button class="boton" id="b-acepto">He leído la información y acepto participar</button>
+      <button class="boton secundario" id="b-noacepto">No acepto participar</button>
+    </div>
+  </section>
+
+  <!-- 2. Datos sociodemográficos -->
+  <section class="pantalla" id="p-socio">
+    <div class="cabecera"><div class="avatar">UM</div><div><div class="titulo">Datos sociodemográficos</div><div class="sub">Antes de empezar</div></div></div>
+    <div class="cuerpo">
+      <div class="campo"><label for="edad">Edad (en años)</label><input id="edad" type="number" inputmode="numeric" min="16" max="99" placeholder="Por ejemplo, 20"></div>
+      <div class="campo" data-campo="genero"><span class="pregunta">Género</span><div class="opciones">
+        <button class="opcion">Mujer</button><button class="opcion">Hombre</button><button class="opcion">Otro</button><button class="opcion">Prefiero no responder</button></div></div>
+      <div class="campo" data-campo="lengua_materna"><span class="pregunta">Lengua materna</span><div class="opciones">
+        <button class="opcion">Español</button><button class="opcion">Gallego</button><button class="opcion">Otra</button></div></div>
+      <div class="campo"><label for="titulacion">Titulación que cursas</label><input id="titulacion" type="text" autocomplete="off" placeholder="Por ejemplo, Educação"></div>
+      <div class="campo" data-campo="curso"><span class="pregunta">Curso</span><div class="opciones">
+        <button class="opcion">1.º</button><button class="opcion">2.º</button><button class="opcion">3.º</button><button class="opcion">4.º</button><button class="opcion">Máster</button><button class="opcion">Otro</button></div></div>
+    </div>
+    <div class="pie"><div class="aviso" id="aviso-socio">Responde a todas las preguntas.</div><button class="boton" id="b-socio" disabled>Continuar</button></div>
+  </section>
+
+  <!-- 3. Instrucciones -->
+  <section class="pantalla" id="p-instrucciones">
+    <div class="cabecera"><div class="avatar">UM</div><div><div class="titulo">Instrucciones</div><div class="sub">Lee con atención</div></div></div>
+    <div class="cuerpo">
+      <p>Vas a leer varias situaciones de conflicto de pareja. <b>Ponte en el papel de la persona que está sufriendo el conflicto con su pareja</b>: imagina que eres tú quien vive cada situación y que estás en una sesión de mediación.</p>
+      <p>Cada situación aparece como un <b>chat conjunto en el que estáis los tres: tu pareja, tú y la persona mediadora</b>. El nombre del grupo y sus participantes aparecen siempre arriba, en la barra verde.</p>
+      <div class="ejemplo">
+        <div class="nota"><span class="etiqueta">Situación</span>Arriba, en amarillo, el contexto del conflicto.</div>
+        <div class="fila tu"><div class="burbuja"><span class="quien">Tú</span>A la derecha, en verde, lo que dices tú, en primera persona, sobre tu pareja.</div></div>
+        <div class="fila med"><div class="burbuja"><span class="quien">Persona mediadora</span>A la izquierda, en blanco, lo que te responde la persona mediadora.</div></div>
+      </div>
+      <p><b>Después responderás a unas preguntas, una en cada pantalla.</b> Toca la respuesta que mejor refleje lo que piensas o sientes; al tocarla, pasarás a la pregunta siguiente.</p>
+      <p>No hay respuestas correctas ni incorrectas. La tarea no tiene pausas y dura unos 30 minutos.</p>
+    </div>
+    <div class="pie"><button class="boton" id="b-empezar">Empezar</button></div>
+  </section>
+
+  <!-- 4. Conversación (situación completa) -->
+  <section class="pantalla" id="p-chat">
+    <div class="cabecera"><div class="avatar grupo" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="20" fill="#dfe5e7"/><circle cx="13" cy="16" r="5" fill="#0b6e63"/><circle cx="27" cy="16" r="5" fill="#25a18e"/><circle cx="20" cy="13" r="5.5" fill="#6b3fa0"/><path d="M5 31c1.5-6 6-8 8-8s6 2 7 6c1-4 5-6 7-6s6.5 2 8 8" fill="#0b6e63" opacity=".55"/></svg></div><div><div class="titulo">Sesión de mediación</div><div class="sub miembros">Tu pareja, tú y la persona mediadora</div><div class="sub contador" id="contador-chat"></div></div></div>
+    <div class="progreso"><div id="barra-chat"></div></div>
+    <div class="cuerpo chat" id="chat"></div>
+    <div class="pie"><button class="boton" id="b-valorar">Valorar la intervención</button></div>
+  </section>
+
+  <!-- 5. Valoraciones -->
+  <section class="pantalla" id="p-valoracion">
+    <div class="cabecera"><div class="avatar grupo" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="20" fill="#dfe5e7"/><circle cx="13" cy="16" r="5" fill="#0b6e63"/><circle cx="27" cy="16" r="5" fill="#25a18e"/><circle cx="20" cy="13" r="5.5" fill="#6b3fa0"/><path d="M5 31c1.5-6 6-8 8-8s6 2 7 6c1-4 5-6 7-6s6.5 2 8 8" fill="#0b6e63" opacity=".55"/></svg></div><div><div class="titulo">Sesión de mediación</div><div class="sub miembros">Tu pareja, tú y la persona mediadora</div><div class="sub contador" id="contador-val"></div></div></div>
+    <div class="progreso"><div id="barra-val"></div></div>
+    <div class="cuerpo chat" id="valoracion"></div>
+    <div class="pie"><div class="aviso" id="aviso-val">Toca la respuesta que mejor te represente.</div></div>
+  </section>
+
+  <!-- 6. Agradecimiento: sugerencias y WhatsApp (opcionales) -->
+  <section class="pantalla" id="p-gracias">
+    <div class="cabecera"><div class="avatar">UM</div><div><div class="titulo">¡Muchas gracias!</div><div class="sub">Antes de terminar</div></div></div>
+    <div class="cuerpo">
+      <h1>¡Muchas gracias por tu participación!</h1>
+      <p>Has terminado la tarea. Si quieres, antes de enviar tus respuestas puedes contarnos qué mejorarías o qué te ha gustado, y dejarnos tu número de WhatsApp. Las dos cosas son opcionales.</p>
+      <div class="campo"><label for="sugerencias">¿Qué mejorarías o qué te ha gustado? (opcional)</label>
+        <p class="pequeno">Por ejemplo: si las instrucciones se entendían bien, si alguna situación te pareció realista, poco realista o confusa, si alguna escala era fácil o difícil de responder, si la tarea se hizo larga o qué te resultó interesante.</p>
+        <textarea id="sugerencias" rows="5" maxlength="2000" placeholder="Escribe aquí tus sugerencias."></textarea></div>
+      <div class="campo"><label for="whatsapp">Tu número de WhatsApp (opcional)</label>
+        <p class="pequeno">Si nos lo dejas, podríamos escribirte para preguntarte con más detalle por algún aspecto de tus respuestas. Se guarda en un archivo aparte de las respuestas y se elimina al terminar el estudio.</p>
+        <input id="whatsapp" type="tel" inputmode="tel" autocomplete="tel" placeholder="Por ejemplo, +34 600 000 000">
+        <label class="casilla" id="casilla-wa"><input type="checkbox" id="acepto-wa"> Acepto que me escriban por WhatsApp para entender mejor alguna de mis respuestas.</label>
+      </div>
+    </div>
+    <div class="pie"><div class="aviso" id="aviso-gracias"></div><button class="boton" id="b-enviar">Enviar y terminar</button></div>
+  </section>
+
+  <!-- 7. Envío y final -->
+  <section class="pantalla" id="p-fin">
+    <div class="cabecera"><div class="avatar">UM</div><div><div class="titulo">Fin de la tarea</div><div class="sub">Gracias por participar</div></div></div>
+    <div class="cuerpo" id="fin-cuerpo"></div>
+    <div class="pie" id="fin-pie" style="display:none"><button class="boton" id="b-reintentar">Volver a intentar el envío</button></div>
+  </section>
+
+</div>
+
+<script src="estimulos.js"></script>
+<script>
+/* =========================================================================
+   CONFIGURACIÓN
+   ========================================================================= */
+const CONFIG = {
+  // Dirección de la aplicación web de Google Apps Script (termina en /exec) que añade cada participante
+  // como una fila nueva de la hoja de cálculo de Google. Ver LEEME.txt y hoja_de_google.gs.
+  URL_HOJA: 'https://script.google.com/macros/s/AKfycbybvJMVEe9uTXLMU7N0CvIfPzBW21SQBeHNAyxlQWKFsRQnEGAZQyLwsMhopxpS0MsT/exec',
+  // Identificador del experimento en DataPipe (pipe.jspsych.org). Guarda además una copia de seguridad en OSF:
+  // un archivo por participante, con la misma fila. Si se deja vacío, no se usa DataPipe.
+  DATAPIPE_ID: 'IdSw7LFcnmZB',
+  // Prefijo de los archivos de la copia en OSF.
+  PREFIJO_ARCHIVO: 'piloto_es_',
+  // Número de ítems en el modo de prueba.
+  ITEMS_MODO_PRUEBA: 3,
+};
+
+// Modo de prueba: fuera de GitHub Pages (por ejemplo, abriendo el archivo en el ordenador) o con ?prueba=1.
+// En modo de prueba solo se presentan unos pocos ítems y los datos no se envían.
+const params = new URLSearchParams(location.search);
+const MODO_PRUEBA = params.has('prueba') || !location.hostname.endsWith('github.io');
+
+// Preguntas del experimento (sobre cómo se siente la persona), antes de las escalas del estudio piloto
+const PREGUNTAS_EXPERIMENTO = [
+  { id: 'comprendido', tipo: 'sino', titulo: 'Comprensión', pregunta: '¿te has sentido comprendido/a?' },
+  { id: 'valencia_sentir', titulo: 'Valencia emocional', pregunta: '¿cómo te sientes ahora?', min: 'Mucho peor', max: 'Mucho mejor' },
+  { id: 'activacion_sentir', titulo: 'Intensidad emocional', pregunta: '¿con qué intensidad sientes lo que sientes?', min: 'Muy poca', max: 'Mucha' },
+];
+// Escalas del estudio piloto (sobre la intervención de la persona mediadora)
+const ESCALAS = [
+  { id: 'valencia',   titulo: 'Valencia',             pregunta: '¿qué tono tiene su comentario en comparación con el tuyo?', min: 'Mucho más negativo', max: 'Mucho más positivo', centro: '=' },
+  { id: 'inferencia', titulo: 'Inferencia',           pregunta: '¿cuánto añade la persona mediadora a lo que dijiste?', min: 'Nada', max: 'Mucho' },
+  { id: 'reencuadre', titulo: 'Reencuadre',           pregunta: '¿cuánto ayuda a que quieras resolver el conflicto?', min: 'Nada', max: 'Mucho' },
+];
+// Orden de presentación: comprensión, valencia emocional, intensidad emocional, reencuadre, valencia, inferencia
+const _tu = Object.fromEntries(PREGUNTAS_EXPERIMENTO.map(q => [q.id, { ...q, bloque: 'tu' }]));
+const _med = Object.fromEntries(ESCALAS.map(q => [q.id, { ...q, bloque: 'med' }]));
+const PREGUNTAS = [_tu.comprendido, _tu.valencia_sentir, _tu.activacion_sentir, _med.reencuadre, _med.valencia, _med.inferencia];
+
+// Cuadrado latino del Anexo II: condición de cada ítem en cada lista según (ítem − 1) mod 3
+const CUADRADO = {
+  A: ['objetiva', 'emocional', 'repeticion'],
+  B: ['emocional', 'repeticion', 'objetiva'],
+  C: ['repeticion', 'objetiva', 'emocional'],
+};
+
+/* =========================================================================
+   ESTADO
+   ========================================================================= */
+const estado = {
+  participante: Math.random().toString(36).slice(2, 8).toUpperCase(),
+  inicio: new Date().toISOString(),
+  lista: null, lista_origen: null,
+  socio: {},
+  ensayos: [], indice: 0,
+  filas: [],
+  t0: 0, respuestas: {}, primerToque: {},
+  enviado: false,
+};
+
+const $ = (s) => document.querySelector(s);
+const ahora = () => performance.now();
+
+function mostrar(id) {
+  document.querySelectorAll('.pantalla').forEach(p => p.classList.remove('activa'));
+  $(id).classList.add('activa');
+  const cuerpo = $(id).querySelector('.cuerpo');
+  if (cuerpo) cuerpo.scrollTop = 0;
+}
+
+function barajar(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function escaparHTML(t) {
+  return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+/* =========================================================================
+   ASIGNACIÓN DE LISTA
+   ========================================================================= */
+async function asignarLista() {
+  estado.lista = ['A', 'B', 'C'][Math.floor(Math.random() * 3)];
+  estado.lista_origen = 'aleatoria';
+}
+
+function prepararEnsayos() {
+  let items = ESTIMULOS.slice();
+  if (MODO_PRUEBA) items = items.slice(0, CONFIG.ITEMS_MODO_PRUEBA);
+  const cond = CUADRADO[estado.lista];
+  estado.ensayos = barajar(items.map(it => {
+    const c = cond[(it.item - 1) % 3];
+    return { item: it.item, condicion: c, contexto: it.contexto, formulacion: it.formulacion, intervencion: it[c] };
+  }));
+}
+
+/* =========================================================================
+   PANTALLAS
+   ========================================================================= */
+// Consentimiento
+$('#b-acepto').onclick = () => { estado.consentimiento = ahora(); mostrar('#p-socio'); };
+$('#b-noacepto').onclick = () => {
+  window.onbeforeunload = null;
+  $('#fin-cuerpo').innerHTML = '<h1>Gracias</h1><p>Has indicado que no aceptas participar. No se ha guardado ningún dato. Ya puedes cerrar esta ventana.</p>';
+  mostrar('#p-fin');
+};
+
+// Datos sociodemográficos
+document.querySelectorAll('[data-campo]').forEach(campo => {
+  campo.querySelectorAll('.opcion').forEach(b => b.onclick = () => {
+    campo.querySelectorAll('.opcion').forEach(x => x.classList.remove('elegida'));
+    b.classList.add('elegida');
+    estado.socio[campo.dataset.campo] = b.textContent;
+    comprobarSocio();
+  });
+});
+['#edad', '#titulacion'].forEach(s => $(s).addEventListener('input', comprobarSocio));
+function comprobarSocio() {
+  const edad = parseInt($('#edad').value, 10);
+  const ok = edad >= 16 && edad <= 99 && $('#titulacion').value.trim() !== '' &&
+    ['genero', 'lengua_materna', 'curso'].every(k => estado.socio[k]);
+  $('#b-socio').disabled = !ok;
+  $('#aviso-socio').textContent = ok ? '' : 'Responde a todas las preguntas.';
+}
+$('#b-socio').onclick = () => {
+  estado.socio.edad = parseInt($('#edad').value, 10);
+  estado.socio.titulacion = $('#titulacion').value.trim();
+  mostrar('#p-instrucciones');
+};
+
+// Instrucciones
+$('#b-empezar').onclick = async () => {
+  $('#b-empezar').disabled = true;
+  await asignarLista();
+  prepararEnsayos();
+  estado.indice = 0;
+  mostrarChat();
+};
+
+function actualizarProgreso() {
+  const n = estado.ensayos.length, i = estado.indice + 1;
+  const txt = `Situación ${i} de ${n}`;
+  $('#contador-chat').textContent = txt;
+  const pct = (estado.indice / n * 100) + '%';
+  $('#barra-chat').style.width = pct; $('#barra-val').style.width = pct;
+}
+
+// Conversación: situación completa (contexto, formulación en primera persona e intervención a la vez)
+function htmlConversacion(e, animar) {
+  const a = animar ? ' aparece' : '';
+  return `<div class="nota${a}"><span class="etiqueta">Situación</span>${escaparHTML(e.contexto)}</div>` +
+    `<div class="fila tu${a}" style="animation-delay:.05s"><div class="burbuja"><span class="quien">Tú</span>${escaparHTML(e.formulacion)}</div></div>` +
+    `<div class="fila med${a}" style="animation-delay:.1s"><div class="burbuja"><span class="quien">Persona mediadora</span>${escaparHTML(e.intervencion)}</div></div>`;
+}
+function mostrarChat() {
+  const e = estado.ensayos[estado.indice];
+  actualizarProgreso();
+  $('#chat').innerHTML = htmlConversacion(e, true);
+  mostrar('#p-chat');
+  estado.t0 = ahora();
+}
+$('#b-valorar').onclick = () => {
+  estado.rtLectura = Math.round(ahora() - estado.t0);
+  mostrarValoracion(0);
+};
+
+// Valoraciones: una pantalla por escala. El tiempo de reacción va desde que se muestra la pantalla
+// hasta que la persona toca un número; al tocarlo, se pasa a la escala siguiente.
+function mostrarValoracion(k) {
+  const e = estado.ensayos[estado.indice];
+  const sc = PREGUNTAS[k];
+  estado.escala = k;
+  if (k === 0) { estado.respuestas = {}; estado.rts = {}; }
+  $('#contador-val').textContent = `Situación ${estado.indice + 1} de ${estado.ensayos.length} · Pregunta ${k + 1} de ${PREGUNTAS.length}`;
+  let html = `<div class="recordatorio">${htmlConversacion(e, false)}</div>`;
+  html += `<div class="escala ${sc.bloque}" data-escala="${sc.id}"><div class="pregunta"><b>${sc.titulo}:</b> ${sc.pregunta}</div>`;
+  if (sc.tipo === 'sino') {
+    html += `<div class="sino"><button data-v="no">No</button><button data-v="si">Sí</button></div></div>`;
+  } else {
+    html += `<div class="numeros">`;
+    for (let v = 1; v <= 9; v++) html += `<button data-v="${v}">${v}</button>`;
+    html += sc.centro
+      ? `</div><div class="extremos con-centro"><span class="izq">1 = ${sc.min}</span><span class="centro">${sc.centro}</span><span class="der">9 = ${sc.max}</span></div></div>`
+      : `</div><div class="extremos"><span>1 = ${sc.min}</span><span>9 = ${sc.max}</span></div></div>`;
+  }
+  $('#valoracion').innerHTML = html;
+  let respondida = false;
+  $('#valoracion').querySelectorAll('.numeros button, .sino button').forEach(b => b.onclick = () => {
+    if (respondida) return;
+    respondida = true;
+    estado.rts[sc.id] = Math.round(ahora() - estado.t1);
+    estado.respuestas[sc.id] = sc.tipo === 'sino' ? b.dataset.v : parseInt(b.dataset.v, 10);
+    b.classList.add('elegida');
+    setTimeout(() => {
+      if (k + 1 < PREGUNTAS.length) mostrarValoracion(k + 1); else guardarEnsayo();
+    }, 250);
+  });
+  mostrar('#p-valoracion');
+  // Lleva la pregunta a la vista sin desplazar la conversación fuera de la pantalla si cabe
+  const cuerpo = $('#valoracion');
+  cuerpo.scrollTop = cuerpo.scrollHeight;
+  requestAnimationFrame(() => { estado.t1 = ahora(); });
+}
+
+function guardarEnsayo() {
+  const e = estado.ensayos[estado.indice];
+  const fila = {
+    participante: estado.participante, lista: estado.lista, lista_origen: estado.lista_origen,
+    modo: MODO_PRUEBA ? 'prueba' : 'real', fecha_inicio: estado.inicio,
+    edad: estado.socio.edad, genero: estado.socio.genero, lengua_materna: estado.socio.lengua_materna,
+    titulacion: estado.socio.titulacion, curso: estado.socio.curso,
+    ensayo: estado.indice + 1, item: e.item, condicion: e.condicion,
+    rt_lectura_ms: estado.rtLectura,
+  };
+  for (const sc of PREGUNTAS) { fila[sc.id] = estado.respuestas[sc.id]; fila['rt_' + sc.id + '_ms'] = estado.rts[sc.id]; }
+  fila.ancho_pantalla = window.innerWidth; fila.alto_pantalla = window.innerHeight;
+  estado.filas.push(fila);
+  estado.indice++;
+  if (estado.indice < estado.ensayos.length) mostrarChat(); else { $('#barra-val').style.width = '100%'; mostrar('#p-gracias'); }
+}
+
+/* =========================================================================
+   ENVÍO DE DATOS Y FINAL
+   ========================================================================= */
+// Una sola fila por participante: datos generales y, para cada ítem (por número), su condición, el orden
+// en que apareció, el tiempo de lectura y cada respuesta con su tiempo de reacción.
+function filaParticipante() {
+  const f0 = estado.filas[0];
+  const fin = new Date();
+  const fila = {
+    participante: estado.participante, lista: estado.lista, lista_origen: estado.lista_origen,
+    modo: MODO_PRUEBA ? 'prueba' : 'real', fecha_inicio: estado.inicio, fecha_fin: fin.toISOString(),
+    duracion_min: Math.round((fin - new Date(estado.inicio)) / 600) / 100,
+    edad: f0.edad, genero: f0.genero, lengua_materna: f0.lengua_materna, titulacion: f0.titulacion, curso: f0.curso,
+    n_situaciones: estado.filas.length, ancho_pantalla: f0.ancho_pantalla, alto_pantalla: f0.alto_pantalla,
+    sugerencias: f0.sugerencias || '',
+  };
+  const porItem = estado.filas.slice().sort((a, b) => a.item - b.item);
+  for (const r of porItem) {
+    const p = 'i' + String(r.item).padStart(2, '0') + '_';
+    fila[p + 'condicion'] = r.condicion;
+    fila[p + 'orden'] = r.ensayo;
+    fila[p + 'rt_lectura_ms'] = r.rt_lectura_ms;
+    for (const sc of PREGUNTAS) { fila[p + sc.id] = r[sc.id]; fila[p + 'rt_' + sc.id + '_ms'] = r['rt_' + sc.id + '_ms']; }
+  }
+  return fila;
+}
+
+function aCSV(filas) {
+  const cols = Object.keys(filas[0]);
+  const esc = v => { if (v === undefined || v === null) return ''; const t = String(v); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  return [cols.join(',')].concat(filas.map(f => cols.map(c => esc(f[c])).join(','))).join('\n');
+}
+
+const TEXTO_FINAL = '<h1>Tus respuestas se han guardado</h1>' +
+  '<p>Las situaciones que has leído son ficticias. Tus valoraciones servirán para describir las intervenciones de la persona mediadora que se usarán en un experimento posterior sobre la reformulación en mediación.</p>' +
+  '<p>Si tienes alguna duda, puedes escribir por WhatsApp a la investigadora responsable, Katia Rolán González: <a href="https://wa.me/34722485667">+34 722 485 667</a>.</p>' +
+  '<p>Ya puedes cerrar esta ventana.</p>';
+
+function comprobarGracias() {
+  const tel = $('#whatsapp').value.trim();
+  const digitos = tel.replace(/[^0-9]/g, '');
+  let msg = '';
+  if (tel && !/^\+?[0-9 ()-]+$/.test(tel)) msg = 'Revisa el número: usa solo cifras, espacios y el prefijo +.';
+  else if (tel && (digitos.length < 9 || digitos.length > 15)) msg = 'Revisa el número: debe tener entre 9 y 15 cifras.';
+  else if (tel && !$('#acepto-wa').checked) msg = 'Para dejar tu número, marca la casilla de aceptación.';
+  $('#aviso-gracias').textContent = msg;
+  $('#b-enviar').disabled = msg !== '';
+}
+['#whatsapp', '#acepto-wa'].forEach(s => $(s).addEventListener('input', comprobarGracias));
+$('#acepto-wa').addEventListener('change', comprobarGracias);
+$('#b-enviar').onclick = () => {
+  const sugerencias = $('#sugerencias').value.trim();
+  for (const f of estado.filas) f.sugerencias = sugerencias;
+  const tel = $('#whatsapp').value.trim();
+  estado.contacto = (tel && $('#acepto-wa').checked) ? tel : '';
+  terminar();
+};
+
+// Envía una fila a la hoja de cálculo de Google (pestaña «Datos» o «Contacto»)
+async function enviarFila(tipo, fila) {
+  const r = await fetch(CONFIG.URL_HOJA, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ tipo, fila }),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || 'respuesta no válida');
+}
+
+// Copia de seguridad en OSF a través de DataPipe (un archivo CSV por participante)
+async function enviarDataPipe(nombre, csv) {
+  const r = await fetch('https://pipe.jspsych.org/api/data/', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: '*/*' },
+    body: JSON.stringify({ experimentID: CONFIG.DATAPIPE_ID, filename: nombre, data: csv }),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+
+async function terminar() {
+  window.onbeforeunload = null;
+  $('#barra-val').style.width = '100%';
+  const fila = filaParticipante();
+  estado.csv = aCSV([fila]);
+  mostrar('#p-fin');
+  if (MODO_PRUEBA) {
+    $('#fin-cuerpo').innerHTML = TEXTO_FINAL.replace('Tus respuestas se han guardado', 'Fin de la tarea') + '<p class="pequeno"><b>Modo de prueba:</b> los datos no se han enviado.' + (estado.contacto ? ' El número de WhatsApp iría en la pestaña aparte «Contacto».' : '') + '</p>';
+    return;
+  }
+  $('#fin-cuerpo').innerHTML = '<h1>Guardando tus respuestas…</h1><p>Por favor, no cierres esta ventana.</p>';
+  // Se envía a la hoja de Google y, como copia, a DataPipe. Basta con que llegue a uno de los dos;
+  // si uno falla, en el siguiente intento solo se repite el que falló.
+  const sello = estado.inicio.replace(/[^0-9]/g, '').slice(0, 14);
+  const contacto = { participante: estado.participante, whatsapp: estado.contacto, fecha: fila.fecha_fin };
+  if (CONFIG.URL_HOJA && !estado.okHoja) {
+    try {
+      await enviarFila('datos', fila); estado.okHoja = true;
+      if (estado.contacto) { try { await enviarFila('contacto', contacto); } catch (e) { /* las respuestas ya están guardadas */ } }
+    } catch (e) { console.warn('Hoja de Google:', e); }
+  }
+  if (CONFIG.DATAPIPE_ID && !estado.okDataPipe) {
+    try {
+      await enviarDataPipe(CONFIG.PREFIJO_ARCHIVO + estado.participante + '_' + sello + '.csv', estado.csv); estado.okDataPipe = true;
+      if (estado.contacto) { try { await enviarDataPipe('contacto_' + CONFIG.PREFIJO_ARCHIVO + estado.participante + '_' + sello + '.csv', aCSV([contacto])); } catch (e) { /* las respuestas ya están guardadas */ } }
+    } catch (e) { console.warn('DataPipe:', e); }
+  }
+  try {
+    if (!estado.okHoja && !estado.okDataPipe) throw new Error('No se ha podido guardar en ningún destino');
+    estado.enviado = true;
+    $('#fin-cuerpo').innerHTML = TEXTO_FINAL;
+  } catch (e) {
+    $('#fin-cuerpo').innerHTML = '<h1>No se han podido enviar los datos</h1><p>Parece que no hay conexión a internet. Comprueba la conexión (wifi o datos móviles) y pulsa el botón de abajo para volver a intentarlo. No cierres esta ventana: si la cierras, tus respuestas se perderán.</p>';
+    $('#fin-pie').style.display = 'block';
+  }
+}
+
+$('#b-reintentar').onclick = () => {
+  $('#fin-pie').style.display = 'none';
+  terminar();
+};
+
+// Aviso si se intenta salir a mitad de la tarea
+window.onbeforeunload = () => (estado.filas.length > 0 && !estado.enviado) ? '' : undefined;
+
+if (MODO_PRUEBA) {
+  const m = document.createElement('div'); m.className = 'marca-prueba';
+  m.textContent = 'MODO DE PRUEBA · ' + CONFIG.ITEMS_MODO_PRUEBA + ' situaciones · los datos no se envían';
+  document.body.appendChild(m);
+  document.body.style.paddingTop = '18px';
+  $('#app').style.height = 'calc(100% - 18px)';
+}
+mostrar('#p-consentimiento');
+</script>
+</body>
+</html>
